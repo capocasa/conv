@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat - capo.casa</title>
+    <link href="jsxc/styles/jsxc.bundle.css" rel="stylesheet" type="text/css" />
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: #f5f5f5;
+        }
+        .login-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 300px;
+        }
+        .login-form.hidden { display: none; }
+        .login-form h1 { margin: 0 0 1.5rem 0; font-size: 1.5rem; text-align: center; }
+        .login-form input {
+            width: 100%;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .login-form button {
+            width: 100%;
+            padding: 0.75rem;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .login-form button:hover { background: #0056b3; }
+        .login-form .error { color: #dc3545; margin-bottom: 1rem; text-align: center; display: none; }
+        .login-form .error.visible { display: block; }
+    </style>
+</head>
+<body>
+    <form id="login-form" class="login-form" method="post" action="javascript:void(0);">
+        <h1>Chat</h1>
+        <div id="error-msg" class="error"></div>
+        <input type="text" id="username" name="username" placeholder="Username" autocomplete="username" required />
+        <input type="password" id="password" name="password" placeholder="Password" autocomplete="current-password" required />
+        <button type="submit">Login</button>
+    </form>
+
+    <script src="libsignal-protocol.js"></script>
+    <script src="jquery-3.7.1.min.js"></script>
+    <script src="patch.js"></script>
+    <script src="jsxc/jsxc.bundle.js"></script>
+    <script>
+        $(function() {
+            var loginForm = $("#login-form");
+            var errorMsg = $("#error-msg");
+
+            function showError(msg) { errorMsg.text(msg).addClass("visible"); }
+            function hideError() { errorMsg.removeClass("visible"); }
+
+            var jsxc = new JSXC({
+                RTCPeerConfig: { url: "/turn-credentials.nim" },
+                loadConnectionOptions: function(username, password) {
+                    return Promise.resolve({
+                        xmpp: {
+                            url: "https://capocasa.net/http-bind/",
+                            domain: "capocasa.net"
+                        }
+                    });
+                },
+                connectionCallback: function(jid, status, condition) {
+                    console.log("Connection status:", status, condition);
+                    if (status === 5 || status === 8) { hideError(); loginForm.addClass("hidden"); }
+                    else if (status === 4) { showError("Authentication failed."); loginForm.removeClass("hidden"); }
+                    else if (status === 2) { showError("Connection failed: " + (condition || "")); loginForm.removeClass("hidden"); }
+                    else if (status === 6) { loginForm.removeClass("hidden"); }
+                }
+            });
+
+            jsxc.enableDebugMode();
+            jsxc.watchForm(loginForm, $("#username"), $("#password"));
+            jsxc.start().then(function(jid) { if (jid) loginForm.addClass("hidden"); });
+        });
+    </script>
+</body>
+</html>
